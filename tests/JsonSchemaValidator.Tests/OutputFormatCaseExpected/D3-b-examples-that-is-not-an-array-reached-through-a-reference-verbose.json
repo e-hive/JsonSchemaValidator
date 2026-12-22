@@ -1,0 +1,39 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/$ref",
+      "absoluteKeywordLocation": "https://example.com/s#/$ref",
+      "instanceLocation": "",
+      "annotations": [
+        {
+          "valid": true,
+          "keywordLocation": "/$ref",
+          "absoluteKeywordLocation": "https://example.com/s#/x",
+          "instanceLocation": "",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/$ref/examples",
+              "absoluteKeywordLocation": "https://example.com/s#/x/examples",
+              "instanceLocation": "",
+              "annotation": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/x",
+      "absoluteKeywordLocation": "https://example.com/s#/x",
+      "instanceLocation": "",
+      "annotation": {
+        "examples": 7
+      }
+    }
+  ]
+}

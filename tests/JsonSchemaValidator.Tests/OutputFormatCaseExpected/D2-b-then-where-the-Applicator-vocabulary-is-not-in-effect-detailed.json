@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/then",
+      "absoluteKeywordLocation": "https://example.com/s#/then",
+      "instanceLocation": "",
+      "annotation": false
+    }
+  ]
+}

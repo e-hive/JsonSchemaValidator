@@ -1,0 +1,31 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/properties",
+      "absoluteKeywordLocation": "https://example.com/s#/properties",
+      "instanceLocation": "",
+      "annotation": [
+        "x"
+      ],
+      "annotations": [
+        {
+          "valid": true,
+          "keywordLocation": "/properties/x",
+          "absoluteKeywordLocation": "https://example.com/s#/properties/x",
+          "instanceLocation": "/x"
+        }
+      ]
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "",
+      "annotation": []
+    }
+  ]
+}

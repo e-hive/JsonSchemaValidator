@@ -1,0 +1,51 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/allOf",
+      "absoluteKeywordLocation": "https://example.com/s#/allOf",
+      "instanceLocation": "",
+      "annotations": [
+        {
+          "valid": true,
+          "keywordLocation": "/allOf/0",
+          "absoluteKeywordLocation": "https://example.com/s#/allOf/0",
+          "instanceLocation": "",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/allOf/0/examples",
+              "absoluteKeywordLocation": "https://example.com/s#/allOf/0/examples",
+              "instanceLocation": "",
+              "annotation": [
+                1,
+                2
+              ]
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "keywordLocation": "/allOf/1",
+          "absoluteKeywordLocation": "https://example.com/s#/allOf/1",
+          "instanceLocation": "",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/allOf/1/examples",
+              "absoluteKeywordLocation": "https://example.com/s#/allOf/1/examples",
+              "instanceLocation": "",
+              "annotation": [
+                3,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

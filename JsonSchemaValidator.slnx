@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/JsonSchemaValidator/JsonSchemaValidator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/JsonSchemaValidator.Tests/JsonSchemaValidator.Tests.csproj" />
+  </Folder>
+</Solution>

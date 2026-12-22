@@ -1,0 +1,56 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": true,
+      "keywordLocation": "/properties",
+      "absoluteKeywordLocation": "https://example.com/s#/properties",
+      "instanceLocation": "",
+      "annotation": [
+        "a"
+      ],
+      "annotations": [
+        {
+          "valid": true,
+          "keywordLocation": "/properties/a",
+          "absoluteKeywordLocation": "https://example.com/s#/properties/a",
+          "instanceLocation": "/a"
+        }
+      ]
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/patternProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/patternProperties",
+      "instanceLocation": "",
+      "error": "At least one property is not valid against a schema patternProperties gives for its name.",
+      "annotation": [
+        "a"
+      ],
+      "errors": [
+        {
+          "valid": true,
+          "keywordLocation": "/patternProperties/^a",
+          "absoluteKeywordLocation": "https://example.com/s#/patternProperties/%5Ea",
+          "instanceLocation": "/a"
+        },
+        {
+          "valid": false,
+          "keywordLocation": "/patternProperties/a$",
+          "absoluteKeywordLocation": "https://example.com/s#/patternProperties/a$",
+          "instanceLocation": "/a",
+          "error": "The schema is false, so no value is valid here."
+        }
+      ]
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "",
+      "annotation": []
+    }
+  ]
+}

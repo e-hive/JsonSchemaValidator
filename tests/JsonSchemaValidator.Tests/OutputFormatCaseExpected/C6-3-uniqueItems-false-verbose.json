@@ -1,0 +1,13 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/uniqueItems",
+      "absoluteKeywordLocation": "https://example.com/s#/uniqueItems",
+      "instanceLocation": ""
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/contains",
+      "absoluteKeywordLocation": "https://example.com/s#/contains",
+      "instanceLocation": "",
+      "error": "No item is valid against the schema in contains.",
+      "annotation": []
+    }
+  ]
+}

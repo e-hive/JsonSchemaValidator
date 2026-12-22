@@ -1,0 +1,20 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/contains",
+      "absoluteKeywordLocation": "https://example.com/s#/contains",
+      "instanceLocation": "",
+      "annotation": []
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/minContains",
+      "absoluteKeywordLocation": "https://example.com/s#/minContains",
+      "instanceLocation": ""
+    }
+  ]
+}

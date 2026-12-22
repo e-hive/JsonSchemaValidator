@@ -1,0 +1,16 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/definitions",
+      "absoluteKeywordLocation": "https://example.com/s#/definitions",
+      "instanceLocation": "",
+      "annotation": {
+        "x": false
+      }
+    }
+  ]
+}

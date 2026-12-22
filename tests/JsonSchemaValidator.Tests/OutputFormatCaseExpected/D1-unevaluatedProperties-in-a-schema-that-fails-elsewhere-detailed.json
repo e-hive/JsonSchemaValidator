@@ -1,0 +1,14 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/required",
+      "absoluteKeywordLocation": "https://example.com/s#/required",
+      "instanceLocation": "",
+      "error": "The object does not have the required property(ies) 'y'."
+    }
+  ]
+}

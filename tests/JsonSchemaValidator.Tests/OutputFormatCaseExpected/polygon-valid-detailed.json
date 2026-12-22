@@ -1,0 +1,82 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/items",
+      "absoluteKeywordLocation": "https://example.com/polygon#/items",
+      "instanceLocation": "",
+      "annotation": true,
+      "annotations": [
+        {
+          "valid": true,
+          "keywordLocation": "/items/$ref",
+          "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point",
+          "instanceLocation": "/0",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/properties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/properties",
+              "instanceLocation": "/0",
+              "annotation": [ "x", "y" ]
+            },
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/additionalProperties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/additionalProperties",
+              "instanceLocation": "/0",
+              "annotation": []
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "keywordLocation": "/items/$ref",
+          "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point",
+          "instanceLocation": "/1",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/properties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/properties",
+              "instanceLocation": "/1",
+              "annotation": [ "x", "y" ]
+            },
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/additionalProperties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/additionalProperties",
+              "instanceLocation": "/1",
+              "annotation": []
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "keywordLocation": "/items/$ref",
+          "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point",
+          "instanceLocation": "/2",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/properties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/properties",
+              "instanceLocation": "/2",
+              "annotation": [ "x", "y" ]
+            },
+            {
+              "valid": true,
+              "keywordLocation": "/items/$ref/additionalProperties",
+              "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/additionalProperties",
+              "instanceLocation": "/2",
+              "annotation": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/additionalProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/additionalProperties",
+      "instanceLocation": "",
+      "annotation": [
+        "\ud800",
+        "�"
+      ]
+    }
+  ]
+}

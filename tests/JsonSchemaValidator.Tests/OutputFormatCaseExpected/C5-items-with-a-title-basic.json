@@ -1,0 +1,21 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/items",
+      "absoluteKeywordLocation": "https://example.com/s#/items",
+      "instanceLocation": "",
+      "annotation": true
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/items/title",
+      "absoluteKeywordLocation": "https://example.com/s#/items/title",
+      "instanceLocation": "/0",
+      "annotation": "Number"
+    }
+  ]
+}

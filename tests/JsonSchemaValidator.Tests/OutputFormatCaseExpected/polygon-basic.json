@@ -1,0 +1,42 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/items",
+      "absoluteKeywordLocation": "https://example.com/polygon#/items",
+      "instanceLocation": "",
+      "error": "At least one item is not valid against the schema in items."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/items/$ref",
+      "absoluteKeywordLocation": "https://example.com/polygon#/items/$ref",
+      "instanceLocation": "/1",
+      "error": "The value is not valid against the schema that $ref names, 'https://example.com/polygon#/$defs/point'."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/items/$ref/additionalProperties",
+      "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/additionalProperties",
+      "instanceLocation": "/1/z",
+      "error": "The schema is false, so no value is valid here."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/items/$ref/required",
+      "absoluteKeywordLocation": "https://example.com/polygon#/$defs/point/required",
+      "instanceLocation": "/1",
+      "error": "The object does not have the required property(ies) 'y'."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/minItems",
+      "absoluteKeywordLocation": "https://example.com/polygon#/minItems",
+      "instanceLocation": "",
+      "error": "The array has 2 item(s). The schema allows at least 3."
+    }
+  ]
+}

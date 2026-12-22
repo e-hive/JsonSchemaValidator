@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compares the generated tables in src\JsonSchemaValidator\Formats with the Unicode 16.0.0 files.
+       Usage: dotnet run, then the folder with the Unicode files as the argument. tools\unicode-tables\README.md has the commands. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>JsonSchemaValidator.Tools</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" />
+    <Compile Include="..\..\..\src\JsonSchemaValidator\Formats\*.cs" />
+  </ItemGroup>
+</Project>

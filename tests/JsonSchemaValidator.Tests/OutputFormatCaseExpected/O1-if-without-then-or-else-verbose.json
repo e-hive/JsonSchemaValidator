@@ -1,0 +1,30 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/if",
+      "absoluteKeywordLocation": "https://example.com/s#/if",
+      "instanceLocation": "",
+      "annotations": [
+        {
+          "valid": false,
+          "keywordLocation": "/if",
+          "absoluteKeywordLocation": "https://example.com/s#/if",
+          "instanceLocation": "",
+          "errors": [
+            {
+              "valid": false,
+              "keywordLocation": "/if/type",
+              "absoluteKeywordLocation": "https://example.com/s#/if/type",
+              "instanceLocation": "",
+              "error": "The value is of type integer. The schema allows string."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

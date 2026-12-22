@@ -1,0 +1,23 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/properties",
+      "absoluteKeywordLocation": "https://example.com/s#/properties",
+      "instanceLocation": "",
+      "annotation": [
+        "x"
+      ]
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "",
+      "annotation": []
+    }
+  ]
+}

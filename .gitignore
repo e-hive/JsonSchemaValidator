@@ -1,0 +1,8 @@
+# Build output
+bin/
+obj/
+
+# Test results and editor files
+TestResults/
+.vs/
+*.user

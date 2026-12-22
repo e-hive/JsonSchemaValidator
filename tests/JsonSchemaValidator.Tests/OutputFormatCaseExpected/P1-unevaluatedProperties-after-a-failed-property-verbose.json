@@ -1,0 +1,60 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/properties",
+      "absoluteKeywordLocation": "https://example.com/s#/properties",
+      "instanceLocation": "",
+      "error": "At least one property is not valid against the schema properties gives for its name.",
+      "annotation": [
+        "a",
+        "b"
+      ],
+      "errors": [
+        {
+          "valid": true,
+          "keywordLocation": "/properties/a",
+          "absoluteKeywordLocation": "https://example.com/s#/properties/a",
+          "instanceLocation": "/a"
+        },
+        {
+          "valid": false,
+          "keywordLocation": "/properties/b",
+          "absoluteKeywordLocation": "https://example.com/s#/properties/b",
+          "instanceLocation": "/b",
+          "errors": [
+            {
+              "valid": false,
+              "keywordLocation": "/properties/b/type",
+              "absoluteKeywordLocation": "https://example.com/s#/properties/b/type",
+              "instanceLocation": "/b",
+              "error": "The value is of type integer. The schema allows string."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "",
+      "error": "At least one property that no other keyword evaluated is not valid against the schema in unevaluatedProperties.",
+      "annotation": [
+        "b"
+      ],
+      "errors": [
+        {
+          "valid": false,
+          "keywordLocation": "/unevaluatedProperties",
+          "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+          "instanceLocation": "/b",
+          "error": "The schema is false, so no value is valid here."
+        }
+      ]
+    }
+  ]
+}

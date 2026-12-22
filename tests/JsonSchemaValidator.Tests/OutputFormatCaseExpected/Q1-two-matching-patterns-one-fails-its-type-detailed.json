@@ -1,0 +1,21 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/patternProperties/b$/type",
+      "absoluteKeywordLocation": "https://example.com/s#/patternProperties/b$/type",
+      "instanceLocation": "/ab",
+      "error": "The value is of type integer. The schema allows string."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "/ab",
+      "error": "The schema is false, so no value is valid here."
+    }
+  ]
+}

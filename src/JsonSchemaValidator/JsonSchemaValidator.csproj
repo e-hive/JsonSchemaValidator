@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The official 2020-12 meta-schemas, unchanged copies under the BSD-3-Clause licence in MetaSchemas/Draft202012/LICENSE.txt. -->
+    <EmbeddedResource Include="MetaSchemas\Draft202012\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft202012.%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The official 2019-09 meta-schemas, unchanged copies under the same licence, in MetaSchemas/Draft201909/LICENSE.txt. -->
+    <EmbeddedResource Include="MetaSchemas\Draft201909\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft201909.%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The official draft-07 and draft-06 meta-schemas, unchanged copies. The licence is in MetaSchemas/Draft07/LICENSE.txt and MetaSchemas/Draft06/LICENSE.txt. -->
+    <EmbeddedResource Include="MetaSchemas\Draft07\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft07.%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="MetaSchemas\Draft06\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft06.%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The official draft-04 and draft-03 meta-schemas, unchanged copies. The licence is in MetaSchemas/Draft04/LICENSE.txt and MetaSchemas/Draft03/LICENSE.txt. -->
+    <EmbeddedResource Include="MetaSchemas\Draft04\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft04.%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="MetaSchemas\Draft03\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft03.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

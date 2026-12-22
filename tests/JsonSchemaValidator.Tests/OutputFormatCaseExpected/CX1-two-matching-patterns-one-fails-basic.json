@@ -1,0 +1,28 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/patternProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/patternProperties",
+      "instanceLocation": "",
+      "error": "At least one property is not valid against a schema patternProperties gives for its name."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/patternProperties/a$",
+      "absoluteKeywordLocation": "https://example.com/s#/patternProperties/a$",
+      "instanceLocation": "/a",
+      "error": "The schema is false, so no value is valid here."
+    },
+    {
+      "valid": false,
+      "keywordLocation": "/unevaluatedProperties",
+      "absoluteKeywordLocation": "https://example.com/s#/unevaluatedProperties",
+      "instanceLocation": "/a",
+      "error": "The schema is false, so no value is valid here."
+    }
+  ]
+}

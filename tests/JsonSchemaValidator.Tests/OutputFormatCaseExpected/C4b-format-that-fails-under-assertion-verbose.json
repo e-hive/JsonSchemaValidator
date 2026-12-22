@@ -1,0 +1,15 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/format",
+      "absoluteKeywordLocation": "https://example.com/s#/format",
+      "instanceLocation": "",
+      "error": "The string is not a valid 'email'.",
+      "annotation": "email"
+    }
+  ]
+}

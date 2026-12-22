@@ -1,0 +1,28 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/default",
+      "absoluteKeywordLocation": "https://example.com/s#/default",
+      "instanceLocation": "",
+      "annotation": [
+        1,
+        2
+      ]
+    },
+    {
+      "valid": true,
+      "keywordLocation": "/examples",
+      "absoluteKeywordLocation": "https://example.com/s#/examples",
+      "instanceLocation": "",
+      "annotation": [
+        [
+          3
+        ]
+      ]
+    }
+  ]
+}

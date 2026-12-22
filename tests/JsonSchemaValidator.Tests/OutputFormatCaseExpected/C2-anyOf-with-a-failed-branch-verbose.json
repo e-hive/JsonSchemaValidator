@@ -1,0 +1,44 @@
+{
+  "valid": true,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "annotations": [
+    {
+      "valid": true,
+      "keywordLocation": "/anyOf",
+      "absoluteKeywordLocation": "https://example.com/s#/anyOf",
+      "instanceLocation": "",
+      "annotations": [
+        {
+          "valid": false,
+          "keywordLocation": "/anyOf/0",
+          "absoluteKeywordLocation": "https://example.com/s#/anyOf/0",
+          "instanceLocation": "",
+          "errors": [
+            {
+              "valid": false,
+              "keywordLocation": "/anyOf/0/type",
+              "absoluteKeywordLocation": "https://example.com/s#/anyOf/0/type",
+              "instanceLocation": "",
+              "error": "The value is of type string. The schema allows integer."
+            }
+          ]
+        },
+        {
+          "valid": true,
+          "keywordLocation": "/anyOf/1",
+          "absoluteKeywordLocation": "https://example.com/s#/anyOf/1",
+          "instanceLocation": "",
+          "annotations": [
+            {
+              "valid": true,
+              "keywordLocation": "/anyOf/1/type",
+              "absoluteKeywordLocation": "https://example.com/s#/anyOf/1/type",
+              "instanceLocation": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

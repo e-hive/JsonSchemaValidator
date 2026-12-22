@@ -1,0 +1,4 @@
+# These files are copies of published files and must keep their exact bytes.
+# Git must not change their line endings.
+src/JsonSchemaValidator/MetaSchemas/** -text
+src/JsonSchemaValidator/Formats/UNICODE-LICENSE.txt -text

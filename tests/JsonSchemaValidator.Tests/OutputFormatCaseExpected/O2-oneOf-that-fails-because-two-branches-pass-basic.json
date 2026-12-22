@@ -1,0 +1,14 @@
+{
+  "valid": false,
+  "keywordLocation": "",
+  "instanceLocation": "",
+  "errors": [
+    {
+      "valid": false,
+      "keywordLocation": "/oneOf",
+      "absoluteKeywordLocation": "https://example.com/s#/oneOf",
+      "instanceLocation": "",
+      "error": "The value is valid against 2 schemas in oneOf, at index 0, 1. It must be valid against exactly one."
+    }
+  ]
+}
