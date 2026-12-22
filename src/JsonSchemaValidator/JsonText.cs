@@ -101,7 +101,7 @@ internal static class JsonText
         }
     }
 
-    /// <summary>The same as <see cref="TryGetProperty"/> for a name that is well-formed, such as a keyword.</summary>
+    /// <summary>The same as <see cref="TryGetProperty(JsonElement, string, bool, out JsonElement)"/> for a name that is well-formed, such as a keyword.</summary>
     public static bool TryGetProperty(JsonElement instance, string name, out JsonElement value)
     {
         return TryGetProperty(instance, name, nameHasHalfSurrogatePair: false, out value);

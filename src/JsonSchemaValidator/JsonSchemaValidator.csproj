@@ -4,6 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- The XML documentation file holds the text an editor shows for each public type and member. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- CS1573 reports a parameter with no param tag beside parameters that have one. Every case is on a member that is not public. -->
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

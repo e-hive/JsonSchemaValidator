@@ -1,0 +1,147 @@
+# Builds the library and runs every test, on each push to main, each pull request and each version tag.
+# A version tag such as v1.0.0 also publishes a release on GitHub with the built library as a zip file.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      package: ${{ steps.package.outputs.package }}
+    steps:
+      - name: Get the source and the official tests
+        uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Install the .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # A tag v1.2.3 gives version 1.2.3. Every other build gives 0.0.0-build.<run number>, which is not a release.
+      - name: Choose the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if ($env:REF_TYPE -eq 'tag') {
+            if ($env:REF_NAME -cnotmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?)$') {
+              throw "The tag '$($env:REF_NAME)' is not a version. Use a tag such as v1.0.0 or v1.1.0-beta.1."
+            }
+            $version = $Matches[1]
+          } else {
+            $version = "0.0.0-build.$($env:RUN_NUMBER)"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $version"
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet build JsonSchemaValidator.slnx --configuration Release --no-incremental -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true
+
+      - name: Run the required official tests
+        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests=Required"
+
+      # The README lists four draft-07 "content" tests under "Known limits". They run and they fail.
+      # This step fails for any other failure, and when no optional test ran.
+      - name: Run the optional official tests
+        run: |
+          dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests=Optional" --logger "trx;LogFileName=optional.trx" --results-directory TestResults
+          $file = 'TestResults/optional.trx'
+          if (-not (Test-Path $file)) { throw "The optional tests wrote no result file." }
+          $results = @(([xml](Get-Content $file -Raw)).TestRun.Results.UnitTestResult | Where-Object { $_ })
+          if ($results.Count -eq 0) { throw "No optional test ran." }
+          $known = 'JsonSchemaValidator.Tests.Draft07OptionalTests.Test(officialTest: optional/content.json | *'
+          $failed = @($results | Where-Object { $_.outcome -ne 'Passed' })
+          $other = @($failed | Where-Object { $_.outcome -ne 'Failed' -or $_.testName -notlike $known })
+          Write-Host "Optional tests: $($results.Count) ran, $($failed.Count) did not pass, $($other.Count) outside the known limits."
+          if ($other.Count -gt 0) {
+            $other | ForEach-Object { Write-Host "  $($_.outcome): $($_.testName)" }
+            throw "$($other.Count) optional test(s) outside the known limits did not pass."
+          }
+          exit 0
+
+      - name: Run the official annotation tests
+        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests=Annotations"
+
+      - name: Run the library's own tests
+        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations"
+
+      # The folder holds the library, its documentation file, its symbols, the README and every licence notice.
+      - name: Collect the files of the build
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $package = "JsonSchemaValidator-$($env:VERSION)-net10.0"
+          $folder = (New-Item -ItemType Directory -Path "artifacts/$package").FullName
+          $output = 'src/JsonSchemaValidator/bin/Release/net10.0'
+          foreach ($file in "$output/JsonSchemaValidator.dll", "$output/JsonSchemaValidator.xml", "$output/JsonSchemaValidator.pdb", 'LICENSE', 'README.md') {
+            Copy-Item -LiteralPath $file -Destination $folder
+          }
+          $notices = @(git ls-files src/JsonSchemaValidator | Where-Object { $_ -match '(^|/)(UNICODE-)?LICENSE\.txt$' })
+          if ($notices.Count -eq 0) { throw "No licence notice of the built-in files was found." }
+          foreach ($notice in $notices) {
+            $target = Join-Path $folder 'third-party-notices' ($notice -replace '^src/JsonSchemaValidator/', '')
+            New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
+            Copy-Item -LiteralPath $notice -Destination $target
+          }
+          "package=$package" >> $env:GITHUB_OUTPUT
+          Get-ChildItem $folder -Recurse -File | ForEach-Object { Write-Host ([IO.Path]::GetRelativePath($folder, $_.FullName)) }
+
+      - name: Keep the files of the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.package.outputs.package }}
+          path: artifacts/${{ steps.package.outputs.package }}
+          if-no-files-found: error
+
+  release:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Get the files of the build
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.build.outputs.package }}
+          path: ${{ needs.build.outputs.package }}
+
+      # A version with a hyphen, such as 1.1.0-beta.1, is marked as a pre-release.
+      - name: Publish the release on GitHub
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: |
+          if (-not (Test-Path "$($env:PACKAGE)/JsonSchemaValidator.dll")) { throw "The files of the build are missing." }
+          Compress-Archive -Path $env:PACKAGE -DestinationPath "$($env:PACKAGE).zip"
+          $arguments = @($env:TAG, "$($env:PACKAGE).zip", '--title', "JsonSchemaValidator $($env:VERSION)", '--generate-notes', '--verify-tag')
+          if ($env:VERSION.Contains('-')) { $arguments += '--prerelease' }
+          gh release create @arguments
+          if ($LASTEXITCODE -ne 0) { throw "The release was not created." }

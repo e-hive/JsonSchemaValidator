@@ -2,7 +2,8 @@
 bin/
 obj/
 
-# Test results and editor files
+# Test results, the files a build collects for a release, and editor files
 TestResults/
+artifacts/
 .vs/
 *.user
