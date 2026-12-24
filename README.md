@@ -219,7 +219,7 @@ The library is strict by default. It refuses a schema that breaks a rule of the 
 - **The time limit of one pattern match is fixed at 2 seconds.** A pattern that backtracks for longer, such as `(a+)+$` against some texts, makes `Evaluate` throw `RegexMatchTimeoutException`.
 - **There is no limit on the work of one evaluation.** A small schema can take time and memory that grow exponentially. A program that takes schemas from a source it does not trust must set its own limit around `Evaluate`.
 - **A few unusual patterns give a wrong answer or another exception.** They repeat a group that can match nothing, or refer back to a repeated group, such as `^(a?)*\1$`, and for a few of them .NET throws an exception that is not in the table above, such as `IndexOutOfRangeException`. The cause is in how the .NET 10 regular expression engine treats a repetition that matches nothing.
-- **It was run on Windows with .NET 10 only.** It was not run on Linux, on macOS or on .NET 11.
+- **It was run with .NET 10 only.** Every change is built and tested on Windows, on Linux and on macOS. It was not run on .NET 11.
 
 ## Standards
 
@@ -277,7 +277,7 @@ The second test command reports 4 failures, the 4 draft-07 tests under "Known li
 
 ## Licence
 
-The library's own code is under the MIT licence. See [LICENSE](LICENSE).
+The library's own code is under the MIT licence. See [LICENSE](https://github.com/e-hive/JsonSchemaValidator/blob/main/LICENSE).
 
 The library has files of others built in, and each comes with its notice:
 
