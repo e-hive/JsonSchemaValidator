@@ -107,6 +107,86 @@ public sealed class Validator
     }
 
     /// <summary>
+    /// Lists every reference in the added schemas that names no schema, so that a program can add the missing schemas before it
+    /// calls <see cref="Evaluate(Uri, JsonElement)"/>. A reference is the value of a <c>$schema</c> or of a reference keyword of the
+    /// dialect, such as <c>$ref</c>, <c>$dynamicRef</c> or <c>$recursiveRef</c>. The library fetches nothing itself.
+    /// <para>
+    /// A schema that is added can refer to schemas that are missing too, so call this again after adding, until the list is empty.
+    /// When it is empty, Evaluate does not throw <see cref="UnresolvableReferenceException"/> for a reference in a schema when
+    /// <c>schemaUri</c> is the URI a document was added with, or the URI that an identifier such as <c>$id</c> gives a schema inside
+    /// a document.
+    /// </para>
+    /// <para>
+    /// The list holds the references that evaluation can reach from the root of each added document, and from each schema inside one
+    /// that has a URI of its own from an identifier such as <c>$id</c>. A reference that evaluation from those schemas cannot reach is
+    /// not in it, such as one in a schema under <c>$defs</c> that has no identifier and that nothing refers to, or one under a keyword
+    /// that is not in effect.
+    /// </para>
+    /// <para>
+    /// The dialect of a schema whose <c>$schema</c> names a meta-schema that is missing is not known. Then that <c>$schema</c> is in
+    /// the list, and so is the <c>$schema</c> of a schema inside it when that is missing too, but the reference keywords in it are
+    /// not. Call this again after adding the meta-schema, and those that name nothing are in the list. Until then the list can also
+    /// hold a reference to an identifier or an anchor inside such a schema, because the dialect decides what is an identifier.
+    /// </para>
+    /// <para>
+    /// A reference whose document is there, and whose fragment names nothing in it, is in the list too.
+    /// <see cref="UnresolvableReference.ReferenceWithoutFragment"/> is then the URI of a schema that was added or is built in, so a
+    /// program that fetches what is listed should not fetch a URI twice. Adding a schema makes the fragment name something only when
+    /// it is a meta-schema that the document was missing. Otherwise the reference or the document has to be corrected.
+    /// </para>
+    /// <para>
+    /// This method does not check the schemas. A reference whose value is not a URI the keyword allows is not in the list, and nor is
+    /// a reference that Evaluate does not look at because it refuses the schema document or the <c>$schema</c> first. Evaluate throws
+    /// <see cref="InvalidSchemaException"/> for those.
+    /// </para>
+    /// <para>
+    /// It can be called at any time, any number of times and from any number of threads. It changes no result of Evaluate, and
+    /// schemas can still be added after it. Each call reads every added schema again.
+    /// </para>
+    /// </summary>
+    /// <returns>
+    /// The references, in the ordinal order of <see cref="UnresolvableReference.AbsoluteKeywordLocation"/> and then of
+    /// <see cref="UnresolvableReference.Reference"/>, whatever the order the schemas were added in. Two keywords that name the same
+    /// missing schema are two entries. Empty when nothing is missing or no schema was added. Never <see langword="null"/>.
+    /// </returns>
+    /// <exception cref="InvalidSchemaException">
+    /// Two schemas claim the same URI, so what a reference to it names cannot be said. Evaluate throws the same exception.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="ValidatorOptions.DefaultDialect"/> or <see cref="ValidatorOptions.SchemaRuleBypassOptions"/> has a value that is not
+    /// one the library has. Evaluate throws the same exception.
+    /// </exception>
+    /// <exception cref="InsufficientExecutionStackException">A schema is nested too deep for the stack of the thread.</exception>
+    public IReadOnlyList<UnresolvableReference> GetUnresolvableReferences()
+    {
+        (Uri RetrievalUri, JsonElement Schema)[] addedDocuments;
+        lock (stateLock)
+        {
+            addedDocuments = [.. schemaDocuments];
+        }
+
+        // Each search has a registry of its own, so nothing this validator keeps is made or changed.
+        IReadOnlyCollection<SchemaReference> references;
+        try
+        {
+            references = UnresolvableReferenceSearch.Find(SchemaRegistry.Build(addedDocuments, options.DefaultDialect, options.SchemaRuleBypassOptions));
+        }
+        catch (SharedMetaSchemaChangeException)
+        {
+            // As in Load: a reached reference names a value inside a built-in meta-schema that is not at a schema location.
+            references = UnresolvableReferenceSearch.Find(SchemaRegistry.BuildWithOwnMetaSchemas(addedDocuments, options.DefaultDialect, options.SchemaRuleBypassOptions));
+        }
+
+        return references
+            .Select(reference => (reference.AbsoluteKeywordLocation, Reference: reference.AbsoluteUriText))
+            .Distinct()
+            .OrderBy(entry => entry.AbsoluteKeywordLocation, StringComparer.Ordinal)
+            .ThenBy(entry => entry.Reference, StringComparer.Ordinal)
+            .Select(entry => new UnresolvableReference(entry.Reference, entry.AbsoluteKeywordLocation))
+            .ToArray();
+    }
+
+    /// <summary>
     /// Evaluates an instance against a schema and gives Basic output, without collecting annotations. It does not throw because
     /// an instance is not valid. The two schema exceptions do not depend on the instance, except a loop of references found
     /// during evaluation.

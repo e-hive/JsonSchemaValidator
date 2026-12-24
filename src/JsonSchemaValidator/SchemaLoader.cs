@@ -195,13 +195,14 @@ internal sealed class SchemaLoader
     }
 
     /// <summary>
-    /// Finds every schema location evaluation can reach from a location. This is the one place that says what "reached" means:
+    /// Finds every schema location evaluation can reach from a location. This says what "reached" means:
     /// the location itself, the subschemas each reached schema applies (<see cref="SchemaLocation.AppliedSubschemas"/>, from
     /// <see cref="DialectDescription"/>), the schemas the reference keywords of a reached schema name, and for a <c>$dynamicRef</c>
     /// that resolves through the dynamic scope, every schema with the same <c>$dynamicAnchor</c> in a resource reached, and for a
     /// <c>$recursiveRef</c> that resolves through the dynamic scope, the root of every resource reached that has <c>"$recursiveAnchor": true</c>.
     /// A schema under <c>$defs</c> is reached only through a reference. Also checks that the <c>$schema</c> of every resource reached
-    /// names a schema, and that every reference reached is a URI-reference.
+    /// names a schema, and that every reference reached is a URI-reference. <see cref="UnresolvableReferenceSearch"/> follows the same rules,
+    /// without stopping at the first thing this refuses.
     /// </summary>
     private (List<SchemaLocation> Locations, List<SchemaDocument> Documents) Reach(SchemaLocation start)
     {

@@ -17,10 +17,10 @@ The official annotation tests for 2020-12 pass too, 55 of 55. "Known limits" bel
 
 ## Quick start
 
-The library is built from source. You need the .NET 10 SDK. Add a reference from your project to the library's project, with your own paths:
+The library is the NuGet package [JsonSchemaValidator](https://www.nuget.org/packages/JsonSchemaValidator). It needs .NET 10. Add it to your project:
 
 ```powershell
-dotnet add .\MyProgram\MyProgram.csproj reference .\JsonSchemaValidator\src\JsonSchemaValidator\JsonSchemaValidator.csproj
+dotnet add package JsonSchemaValidator
 ```
 
 Then give a `Validator` a schema and evaluate a JSON value against it.
@@ -87,6 +87,59 @@ bool valid = validator.Evaluate(new Uri("https://example.com/order.json"), order
 - Make one `Validator` and keep it. The first `Evaluate` loads and checks the schemas, and later calls use the result. After the first call has returned, any number of threads may call `Evaluate` on it.
 - The URI you give to `Evaluate` can also be an `$id` inside a schema you added, or have a fragment that names a place in one, such as `https://example.com/order.json#/properties/shipTo`.
 - The meta-schemas of the six dialects are built in. A custom meta-schema that a `$schema` names is added with `AddSchema` like any other schema.
+
+## Finding the schemas that are missing
+
+`GetUnresolvableReferences` lists every reference in the added schemas that names no schema, all at once. The library does not fetch them. Your program gets one, adds it and asks again, because each schema that is added can change what is missing. It calls `Evaluate` when nothing is left to add.
+
+```csharp
+// Stands for the place your program gets schemas from, such as a folder or a web server.
+Dictionary<string, string> source = new()
+{
+    ["https://example.com/address.json"] = """{ "properties": { "country": { "$ref": "country.json" } } }""",
+    ["https://example.com/country.json"] = """{ "enum": [ "NL", "BE" ] }""",
+};
+
+Uri orderUri = new("https://example.com/order.json");
+Validator validator = new();
+validator.AddSchema(orderUri, """{ "properties": { "shipTo": { "$ref": "address.json" } } }""");
+
+HashSet<string> added = [orderUri.AbsoluteUri];
+while (true)
+{
+    IReadOnlyList<UnresolvableReference> missing = validator.GetUnresolvableReferences();
+    string? next = missing.Select(reference => reference.ReferenceWithoutFragment)
+        .FirstOrDefault(uri => source.ContainsKey(uri) && !added.Contains(uri));
+    if (next is null)
+    {
+        foreach (UnresolvableReference reference in missing)
+        {
+            Console.WriteLine($"Not found: {reference.Reference}, named at {reference.AbsoluteKeywordLocation}");
+        }
+
+        break;
+    }
+
+    validator.AddSchema(new Uri(next), source[next]);
+    added.Add(next);
+}
+
+using JsonDocument order = JsonDocument.Parse("""{ "shipTo": { "country": "FR" } }""");
+bool valid = validator.Evaluate(orderUri, order.RootElement).Valid; // false
+```
+
+| Member of `UnresolvableReference` | What it holds |
+|---|---|
+| `Reference` | The URI that names no schema. |
+| `ReferenceWithoutFragment` | The same URI without its fragment. It is the one to fetch. |
+| `AbsoluteKeywordLocation` | The place of the `$ref`, `$schema` or other keyword that names it, as a full URI. |
+
+- It can be called at any time and any number of times. Unlike `Evaluate`, it does not stop you from adding schemas.
+- A reference to a place that does not exist in a schema you did add, such as `#/$defs/adress`, is in the list too. `added` in the example keeps the program from adding that schema again. Correct the reference, unless the schema it points into still misses its own meta-schema. Then the place can exist once the meta-schema is added.
+- A reference that evaluation never reaches is not in the list, such as one in a schema under `$defs` that has no `$id` and that nothing refers to.
+- While a custom meta-schema is missing, the list has the `$schema` that names it, and not yet the references beside it. The list can then also have the `$id` of a schema inside that document, which is no longer missing once the meta-schema is added. So the example passes over what it cannot find and goes on.
+- Two URIs can give a program the same schema with the same `$id`. When both are added, two documents claim one URI, and the next call throws `InvalidSchemaException`, as `Evaluate` does.
+- It does not check the schemas. `Evaluate` does.
 
 ## Reading the result
 
@@ -192,7 +245,7 @@ catch (UnresolvableReferenceException exception)
 
 - **Why does a wrong email address pass `"format": "email"`?** `format` is not checked unless `AssertFormat` is `true`. There are two exceptions, both for a custom meta-schema: a 2020-12 meta-schema that lists the Format-Assertion vocabulary always checks it, and a 2019-09 meta-schema that lists the Format vocabulary with `true` checks it unless `AssertFormat` is `false`.
 - **Why does my own format name never fail?** An unknown `format` name is ignored, also when `AssertFormat` is `true`. Only under the Format-Assertion vocabulary of 2020-12 does an unknown name make the value not valid.
-- **Does it download the schema a `$ref` names?** No. Every schema that a `$ref` or a `$schema` names must be added with `AddSchema`, except the built-in meta-schemas.
+- **Does it download the schema a `$ref` names?** No. Every schema that a `$ref` or a `$schema` names must be added with `AddSchema`, except the built-in meta-schemas. `GetUnresolvableReferences` lists the ones that are missing.
 - **Why is the keyword beside my `$ref` ignored?** In draft-07 and older the standard says that a schema with `$ref` is only a reference. In 2019-09 and 2020-12 the keywords beside it apply.
 - **Why does a misspelt keyword give no error?** The standard allows unknown keywords, so they are ignored. `nullable` from OpenAPI 3.0 is one of them and does nothing. Use `"type": [ "string", "null" ]`.
 - **Why is my pattern refused?** Patterns are ECMA-262 regular expressions in Unicode mode, the mode of `new RegExp(pattern, "u")`. It refuses escapes that do nothing. `\-` outside a character class and `[\w-.]` are refused. Write `-` and `[\w.\-]`.
@@ -219,6 +272,7 @@ The library is strict by default. It refuses a schema that breaks a rule of the 
 - **The time limit of one pattern match is fixed at 2 seconds.** A pattern that backtracks for longer, such as `(a+)+$` against some texts, makes `Evaluate` throw `RegexMatchTimeoutException`.
 - **There is no limit on the work of one evaluation.** A small schema can take time and memory that grow exponentially. A program that takes schemas from a source it does not trust must set its own limit around `Evaluate`.
 - **A few unusual patterns give a wrong answer or another exception.** They repeat a group that can match nothing, or refer back to a repeated group, such as `^(a?)*\1$`, and for a few of them .NET throws an exception that is not in the table above, such as `IndexOutOfRangeException`. The cause is in how the .NET 10 regular expression engine treats a repetition that matches nothing.
+- **`GetUnresolvableReferences` can be slow for thousands of schemas that use `$dynamicRef` or `$recursiveRef`.** The list is still right. A few hundred schemas are not affected, and schemas without those keywords are not affected at any number: 8,000 take well under a second. With 4,000 schemas chained through `$dynamicRef`, one call took about 2 seconds and 1.7 GB of memory.
 - **It was run with .NET 10 only.** Every change is built and tested on Windows, on Linux and on macOS. It was not run on .NET 11.
 
 ## Standards
@@ -262,6 +316,12 @@ The tests are those of the [JSON Schema Test Suite](https://github.com/json-sche
 
 ## Building and testing
 
+To use the library from source and not from the package, add a reference from your project to the library's project, with your own paths:
+
+```powershell
+dotnet add .\MyProgram\MyProgram.csproj reference .\JsonSchemaValidator\src\JsonSchemaValidator\JsonSchemaValidator.csproj
+```
+
 The official tests are a git submodule. Get it once, then build and run the tests in PowerShell from the root of the repository.
 
 ```powershell
@@ -273,7 +333,7 @@ dotnet test --no-build --filter "OfficialTests=Annotations"
 dotnet test --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations"
 ```
 
-The second test command reports 4 failures, the 4 draft-07 tests under "Known limits". They are left as failures and are not skipped. The last command runs the project's own 3,946 tests. For one dialect, add its name to a filter, such as `"OfficialTests=Required&Dialect=draft-07"`. To use fewer processors, add `-m:2` to the build and `-- xUnit.MaxParallelThreads=2` to the end of a test command.
+The second test command reports 4 failures, the 4 draft-07 tests under "Known limits". They are left as failures and are not skipped. The last command runs the project's own 4,041 tests. For one dialect, add its name to a filter, such as `"OfficialTests=Required&Dialect=draft-07"`. To use fewer processors, add `-m:2` to the build and `-- xUnit.MaxParallelThreads=2` to the end of a test command.
 
 ## Licence
 
