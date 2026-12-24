@@ -1,4 +1,4 @@
-# Builds the library and runs every test, on each push to main, each pull request and each version tag.
+# Builds the library and runs every test on Windows, Linux and macOS, on each push to main, each pull request and each version tag.
 # A version tag such as v1.0.0 also publishes a release on GitHub with the built library as a zip file.
 name: Build
 
@@ -16,13 +16,29 @@ env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
+# Every step is written for PowerShell, which each of the three systems has.
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
   build:
-    name: Build and test
-    runs-on: windows-latest
+    name: Build and test on ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Windows
+            runner: windows-latest
+          - system: Linux
+            runner: ubuntu-latest
+          - system: macOS
+            runner: macos-latest
+    runs-on: ${{ matrix.runner }}
+    # The three jobs give the same two values.
     outputs:
       version: ${{ steps.version.outputs.version }}
-      package: ${{ steps.package.outputs.package }}
+      package: ${{ steps.version.outputs.package }}
     steps:
       - name: Get the source and the official tests
         uses: actions/checkout@v7
@@ -51,6 +67,7 @@ jobs:
             $version = "0.0.0-build.$($env:RUN_NUMBER)"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
+          "package=JsonSchemaValidator-$version-net10.0" >> $env:GITHUB_OUTPUT
           Write-Host "Version $version"
 
       - name: Build
@@ -87,13 +104,13 @@ jobs:
         run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations"
 
       # The folder holds the library, its documentation file, its symbols, the README and every licence notice.
+      # The library is one file for every system, so only the Windows job keeps it.
       - name: Collect the files of the build
-        id: package
+        if: matrix.system == 'Windows'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          PACKAGE: ${{ steps.version.outputs.package }}
         run: |
-          $package = "JsonSchemaValidator-$($env:VERSION)-net10.0"
-          $folder = (New-Item -ItemType Directory -Path "artifacts/$package").FullName
+          $folder = (New-Item -ItemType Directory -Path "artifacts/$($env:PACKAGE)").FullName
           $output = 'src/JsonSchemaValidator/bin/Release/net10.0'
           foreach ($file in "$output/JsonSchemaValidator.dll", "$output/JsonSchemaValidator.xml", "$output/JsonSchemaValidator.pdb", 'LICENSE', 'README.md') {
             Copy-Item -LiteralPath $file -Destination $folder
@@ -105,14 +122,14 @@ jobs:
             New-Item -ItemType Directory -Path (Split-Path $target) -Force | Out-Null
             Copy-Item -LiteralPath $notice -Destination $target
           }
-          "package=$package" >> $env:GITHUB_OUTPUT
           Get-ChildItem $folder -Recurse -File | ForEach-Object { Write-Host ([IO.Path]::GetRelativePath($folder, $_.FullName)) }
 
       - name: Keep the files of the build
+        if: matrix.system == 'Windows'
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ steps.package.outputs.package }}
-          path: artifacts/${{ steps.package.outputs.package }}
+          name: ${{ steps.version.outputs.package }}
+          path: artifacts/${{ steps.version.outputs.package }}
           if-no-files-found: error
 
   release:
@@ -131,7 +148,6 @@ jobs:
 
       # A version with a hyphen, such as 1.1.0-beta.1, is marked as a pre-release.
       - name: Publish the release on GitHub
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
