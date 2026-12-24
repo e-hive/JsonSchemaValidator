@@ -10,6 +10,33 @@
     <NoWarn>$(NoWarn);CS1573</NoWarn>
   </PropertyGroup>
 
+  <!-- What the NuGet package says about itself. A release is built with -p:Version, which gives the package its version. -->
+  <PropertyGroup>
+    <PackageId>JsonSchemaValidator</PackageId>
+    <Authors>Mike Vincent</Authors>
+    <Description>Checks a JSON value against a JSON Schema and says whether the value is valid, and where and why it is not. Supports six dialects of the standard: 2020-12, 2019-09, draft-07, draft-06, draft-04 and draft-03. Measured against the official JSON Schema Test Suite. It uses no third-party package and never fetches a schema.</Description>
+    <Copyright>Copyright (c) Mike Vincent 2026</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/e-hive/JsonSchemaValidator</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/e-hive/JsonSchemaValidator</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>json-schema;jsonschema;json;schema;validation;validator</PackageTags>
+    <PackageReleaseNotes Condition="'$(Version)' != ''">https://github.com/e-hive/JsonSchemaValidator/releases/tag/v$(Version)</PackageReleaseNotes>
+    <!-- The symbols go in a symbols package beside the package, and Source Link lets a debugger fetch the source of the exact commit. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+  </PropertyGroup>
+
+  <!-- Files the package carries beside the library: the README, the licence, and the notice of each file of others that is built in. -->
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="MetaSchemas\**\LICENSE.txt" Pack="true" PackagePath="third-party-notices\MetaSchemas\" />
+    <None Include="Formats\UNICODE-LICENSE.txt" Pack="true" PackagePath="third-party-notices\Formats\" />
+  </ItemGroup>
+
   <ItemGroup>
     <!-- The official 2020-12 meta-schemas, unchanged copies under the BSD-3-Clause licence in MetaSchemas/Draft202012/LICENSE.txt. -->
     <EmbeddedResource Include="MetaSchemas\Draft202012\**\*.json" LogicalName="JsonSchemaValidator.MetaSchemas.Draft202012.%(RecursiveDir)%(Filename)%(Extension)" />

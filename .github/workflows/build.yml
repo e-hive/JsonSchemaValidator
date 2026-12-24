@@ -1,5 +1,6 @@
 # Builds the library and runs every test on Windows, Linux and macOS, on each push to main, each pull request and each version tag.
-# A version tag such as v1.0.0 also publishes a release on GitHub with the built library as a zip file.
+# A version tag such as v1.0.0 also publishes a release on GitHub with the built library as a zip file and as a NuGet package.
+# The package goes to nuget.org too, once the repository variable NUGET_USER is set. See the job "nuget" below.
 name: Build
 
 on:
@@ -100,8 +101,13 @@ jobs:
       - name: Run the official annotation tests
         run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests=Annotations"
 
+      # The two tests that measure time run in the step after this one.
       - name: Run the library's own tests
-        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations"
+        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations&FullyQualifiedName!~grows_near_linearly"
+
+      # A test that measures time gives a true number only when no other test runs beside it, so these two run by themselves.
+      - name: Run the two tests that measure time
+        run: dotnet test JsonSchemaValidator.slnx --configuration Release --no-build --filter "FullyQualifiedName~grows_near_linearly" --logger "console;verbosity=detailed"
 
       # The folder holds the library, its documentation file, its symbols, the README and every licence notice.
       # The library is one file for every system, so only the Windows job keeps it.
@@ -132,6 +138,21 @@ jobs:
           path: artifacts/${{ steps.version.outputs.package }}
           if-no-files-found: error
 
+      # The NuGet package, and the symbols package that holds the .pdb file.
+      - name: Make the NuGet package
+        if: matrix.system == 'Windows'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: dotnet pack src/JsonSchemaValidator/JsonSchemaValidator.csproj --configuration Release --no-build -p:Version=$env:VERSION -p:ContinuousIntegrationBuild=true --output artifacts/nuget
+
+      - name: Keep the NuGet package
+        if: matrix.system == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          path: artifacts/nuget
+          if-no-files-found: error
+
   release:
     name: Publish the release
     if: github.ref_type == 'tag'
@@ -146,6 +167,12 @@ jobs:
           name: ${{ needs.build.outputs.package }}
           path: ${{ needs.build.outputs.package }}
 
+      - name: Get the NuGet package
+        uses: actions/download-artifact@v8
+        with:
+          name: nuget-package
+          path: nuget
+
       # A version with a hyphen, such as 1.1.0-beta.1, is marked as a pre-release.
       - name: Publish the release on GitHub
         env:
@@ -157,7 +184,49 @@ jobs:
         run: |
           if (-not (Test-Path "$($env:PACKAGE)/JsonSchemaValidator.dll")) { throw "The files of the build are missing." }
           Compress-Archive -Path $env:PACKAGE -DestinationPath "$($env:PACKAGE).zip"
-          $arguments = @($env:TAG, "$($env:PACKAGE).zip", '--title', "JsonSchemaValidator $($env:VERSION)", '--generate-notes', '--verify-tag')
+          $packages = @(Get-ChildItem nuget -File | Where-Object { $_.Extension -in '.nupkg', '.snupkg' } | ForEach-Object FullName)
+          if ($packages.Count -ne 2) { throw "Expected the NuGet package and its symbols package, and found $($packages.Count) file(s)." }
+          $arguments = @($env:TAG, "$($env:PACKAGE).zip") + $packages + @('--title', "JsonSchemaValidator $($env:VERSION)", '--generate-notes', '--verify-tag')
           if ($env:VERSION.Contains('-')) { $arguments += '--prerelease' }
           gh release create @arguments
           if ($LASTEXITCODE -ne 0) { throw "The release was not created." }
+
+  # nuget.org gives this job a key that lasts one hour, through Trusted Publishing, so the repository holds no long-lived key.
+  # To turn it on: on nuget.org, add a Trusted Publishing policy for this repository with the workflow file build.yml,
+  # then set the repository variable NUGET_USER to the nuget.org user name (not the email address).
+  # A version on nuget.org can never be replaced, so this runs last, after the release on GitHub.
+  nuget:
+    name: Publish the package on nuget.org
+    if: github.ref_type == 'tag' && vars.NUGET_USER != ''
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Get the NuGet package
+        uses: actions/download-artifact@v8
+        with:
+          name: nuget-package
+          path: nuget
+
+      - name: Install the .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Sign in to nuget.org
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      # The symbols package beside the package is pushed with it.
+      - name: Push the package
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          $packages = @(Get-ChildItem nuget -Filter *.nupkg -File)
+          if ($packages.Count -ne 1) { throw "Expected one NuGet package, and found $($packages.Count)." }
+          if (-not $env:NUGET_API_KEY) { throw "nuget.org gave no key." }
+          dotnet nuget push $packages[0].FullName --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json
+          if ($LASTEXITCODE -ne 0) { throw "The package was not published." }
