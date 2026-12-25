@@ -64,6 +64,25 @@ False
 
 Every example below needs the same two `using` lines.
 
+## Giving the value as text, bytes or a stream
+
+The value does not have to be parsed first. With the validator and the URI above, this gives the same result:
+
+```csharp
+EvaluationResult result = validator.Evaluate(schemaUri, """{ "x": 1, "z": 6.7 }""");
+```
+
+| Form | What you give |
+|---|---|
+| `Evaluate(schemaUri, string)` | JSON text. |
+| `Evaluate(schemaUri, ReadOnlyMemory<byte>)` | JSON in UTF-8, such as a `byte[]`. |
+| `Evaluate(schemaUri, Stream)` | A stream with JSON in UTF-8. It is read from its current position to its end and stays open. |
+| `EvaluateAsync(schemaUri, Stream)` | The same, without blocking a thread while it reads. A `CancellationToken` can cancel the reading, but not the evaluation. |
+
+Each form also takes an `OutputFormat`, which "Reading the result" explains. The JSON is strict, with no comments and no trailing commas. A byte order mark at the start is allowed only in a stream.
+
+Text that is not JSON gives `System.Text.Json.JsonException`, not a result with `Valid` `false`. Such a call loads no schema, and `AddSchema` can still be called after it.
+
 ## Adding schemas
 
 `AddSchema` takes the URI of the schema document and the schema, as text or as a `JsonElement`. The URI must be absolute and have no fragment. It is a name. The library does not fetch it, so it does not have to exist.
@@ -140,6 +159,26 @@ bool valid = validator.Evaluate(orderUri, order.RootElement).Valid; // false
 - While a custom meta-schema is missing, the list has the `$schema` that names it, and not yet the references beside it. The list can then also have the `$id` of a schema inside that document, which is no longer missing once the meta-schema is added. So the example passes over what it cannot find and goes on.
 - Two URIs can give a program the same schema with the same `$id`. When both are added, two documents claim one URI, and the next call throws `InvalidSchemaException`, as `Evaluate` does.
 - It does not check the schemas. `Evaluate` does.
+
+## Checking the schemas when your program starts
+
+`GetInvalidSchemas` checks every schema you added, without a JSON value, and lists the broken ones with the reason. `Evaluate` throws `InvalidSchemaException` for a broken schema only when it reaches that schema, and for one at a time.
+
+```csharp
+Validator validator = new();
+validator.AddSchema(new Uri("https://example.com/order.json"), """{ "properties": { "amount": { "type": "float" } } }""");
+validator.AddSchema(new Uri("https://example.com/address.json"), """{ "properties": { "postcode": { "pattern": "[0-9" } } }""");
+
+foreach (InvalidSchema schema in validator.GetInvalidSchemas())
+{
+    Console.WriteLine($"{schema.RetrievalUri}: {schema.Message}");
+}
+```
+
+`RetrievalUri`, `Message` and `Errors` hold what they hold in `InvalidSchemaException`. Like `GetUnresolvableReferences`, it can be called at any time and does not stop you from adding schemas.
+
+- One problem can hide another, in the same schema or in one that refers to it. Correct what is listed and check again with a new `Validator`, until the list is empty. A schema that needs a missing schema is checked only once that one is added, so call `GetUnresolvableReferences` first.
+- It does not find a loop of references that depends on the value, which `Evaluate` still reports with `InvalidSchemaException`. It can be slow when thousands of schemas lead to a broken one: with 4,000 schemas that refer to each other in a ring and one of them broken, a call took up to 70 seconds. With 400 it took up to 1.5 seconds, and with 4,000 and none broken 0.4 seconds.
 
 ## Reading the result
 
@@ -232,14 +271,14 @@ catch (UnresolvableReferenceException exception)
 
 | Exception | When |
 |---|---|
-| `InvalidSchemaException` | A schema is broken. `AddSchema` throws it for text that is not JSON and for a schema that is not an object or a boolean. `Evaluate` throws it for every other cause, such as a wrong keyword value or a pattern the library cannot use. `RetrievalUri` names the document. `Errors` has the failures when the schema is not valid against its meta-schema. |
+| `InvalidSchemaException` | A schema is broken. `AddSchema` throws it for text that is not JSON and for a schema that is not an object or a boolean. `Evaluate` throws it for every other cause, such as a wrong keyword value or a pattern the library cannot use. `RetrievalUri` names the document. `Errors` has the failures when the schema is not valid against its meta-schema. `GetInvalidSchemas` lists what `Evaluate` would throw for the added schemas, all at once. |
 | `UnresolvableReferenceException` | `Evaluate` needs a schema that was not added. `Reference` is its URI. `AbsoluteKeywordLocation` is the keyword that names it, or `null` when it is the URI you gave to `Evaluate`. |
 | `RegexMatchTimeoutException` | One match of a pattern took longer than 2 seconds. |
 | `InsufficientExecutionStackException` | A schema or a value is nested too deep for the stack of the thread, or a chain of references is too long. |
 | `ArgumentException` and the types that inherit it | An argument is wrong, such as a relative URI or a URI that was added twice. |
 | `InvalidOperationException` | `AddSchema` was called after `Evaluate`. Or an annotation would be larger than the largest array .NET allows. |
 
-`Evaluate` checks the schema you name, and every schema it can reach from there, before it looks at the value. To find a broken schema when your program starts, evaluate any value against each of your schemas then.
+`Evaluate` checks the schema you name, and every schema it can reach from there, before it looks at the value. To find every broken schema when your program starts, call `GetInvalidSchemas`, described above.
 
 ## Things people ask about
 
@@ -333,7 +372,7 @@ dotnet test --no-build --filter "OfficialTests=Annotations"
 dotnet test --no-build --filter "OfficialTests!=Required&OfficialTests!=Optional&OfficialTests!=Annotations"
 ```
 
-The second test command reports 4 failures, the 4 draft-07 tests under "Known limits". They are left as failures and are not skipped. The last command runs the project's own 4,041 tests. For one dialect, add its name to a filter, such as `"OfficialTests=Required&Dialect=draft-07"`. To use fewer processors, add `-m:2` to the build and `-- xUnit.MaxParallelThreads=2` to the end of a test command.
+The second test command reports 4 failures, the 4 draft-07 tests under "Known limits". They are left as failures and are not skipped. The last command runs the project's own 4,344 tests. For one dialect, add its name to a filter, such as `"OfficialTests=Required&Dialect=draft-07"`. To use fewer processors, add `-m:2` to the build and `-- xUnit.MaxParallelThreads=2` to the end of a test command.
 
 ## Licence
 

@@ -62,7 +62,7 @@ public sealed class Validator
     /// <exception cref="ArgumentNullException"><paramref name="retrievalUri"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="retrievalUri"/> is relative or has a fragment, or a schema was already added with it, or <paramref name="schema"/> has no value.</exception>
     /// <exception cref="InvalidSchemaException">The schema is not an object or a boolean.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="Evaluate(Uri, JsonElement)"/> or <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/> has already been called on this validator with arguments that passed its checks.</exception>
+    /// <exception cref="InvalidOperationException">A form of <c>Evaluate</c> or <c>EvaluateAsync</c> has already started an evaluation on this validator. A call whose arguments failed their checks, or whose instance was not JSON, does not count.</exception>
     public void AddSchema(Uri retrievalUri, JsonElement schema)
     {
         CheckRetrievalUri(retrievalUri);
@@ -82,7 +82,7 @@ public sealed class Validator
     /// <exception cref="ArgumentNullException"><paramref name="retrievalUri"/> or <paramref name="schemaText"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="retrievalUri"/> is relative or has a fragment, or a schema was already added with it.</exception>
     /// <exception cref="InvalidSchemaException"><paramref name="schemaText"/> is not JSON, or the schema is not an object or a boolean.</exception>
-    /// <exception cref="InvalidOperationException"><see cref="Evaluate(Uri, JsonElement)"/> or <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/> has already been called on this validator with arguments that passed its checks.</exception>
+    /// <exception cref="InvalidOperationException">A form of <c>Evaluate</c> or <c>EvaluateAsync</c> has already started an evaluation on this validator. A call whose arguments failed their checks, or whose instance was not JSON, does not count.</exception>
     public void AddSchema(Uri retrievalUri, string schemaText)
     {
         CheckRetrievalUri(retrievalUri);
@@ -187,6 +187,97 @@ public sealed class Validator
     }
 
     /// <summary>
+    /// Checks every added schema without an instance and lists each one the library refuses, with the reason, so that a program can
+    /// find its broken schemas when it starts. <see cref="Evaluate(Uri, JsonElement)"/> throws <see cref="InvalidSchemaException"/>
+    /// for a broken schema only when an evaluation reaches it, and only for the first one it meets.
+    /// <para>
+    /// The list holds what Evaluate throws while it loads and checks the schemas, when <c>schemaUri</c> is the URI a document was
+    /// added with, or the URI that an identifier such as <c>$id</c> gives a schema inside a document. When it is empty, Evaluate with
+    /// such a URI throws no <see cref="InvalidSchemaException"/> before it looks at the instance, whatever the instance is.
+    /// </para>
+    /// <para>
+    /// One broken schema can hide another problem, because the check from one schema stops at the first problem it meets. What can be
+    /// hidden is a second problem in the same document, and a problem in a document that refers to a broken document or has a broken
+    /// meta-schema. So correct what is listed and call this again on a new validator, until the list is empty.
+    /// </para>
+    /// <para>
+    /// A missing schema is not a broken one. <see cref="GetUnresolvableReferences"/> lists the references that name no schema. A
+    /// schema from which such a reference is reached is checked only once the missing schema is added, so call this again then.
+    /// </para>
+    /// <para>
+    /// When two schemas claim the same URI, the schemas cannot be read at all. The list then has that one entry, and nothing else is
+    /// checked until it is corrected.
+    /// </para>
+    /// <para>
+    /// The list does not have a loop of references that Evaluate finds only during the evaluation of an instance, or a problem that is
+    /// met only when <c>schemaUri</c> has a fragment that names a value no schema reaches.
+    /// </para>
+    /// <para>
+    /// It can be called at any time, any number of times and from any number of threads. It changes no result of Evaluate, and
+    /// schemas can still be added after it. Each call reads and checks every added schema again. The options of the validator have
+    /// the effect they have for Evaluate.
+    /// </para>
+    /// </summary>
+    /// <returns>
+    /// The broken schemas, in the ordinal order of the <see cref="Uri.AbsoluteUri"/> of <see cref="InvalidSchema.RetrievalUri"/> and
+    /// then of <see cref="InvalidSchema.Message"/>, with one entry for each pair of the two, whatever the order the schemas were added
+    /// in. Only which of two schemas that claim one URI is named depends on that order: the one added later. A loop of references that
+    /// never ends has one entry for each schema in it, because the message names the loop from the schema where evaluation enters it.
+    /// Empty when no schema is broken or none was added. Never <see langword="null"/>.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <see cref="ValidatorOptions.DefaultDialect"/> or <see cref="ValidatorOptions.SchemaRuleBypassOptions"/> has a value that is not
+    /// one the library has. Evaluate throws the same exception.
+    /// </exception>
+    /// <exception cref="InsufficientExecutionStackException">
+    /// A schema is nested too deep for the stack of the thread, or a chain of references is too long for it.
+    /// </exception>
+    /// <exception cref="System.Text.RegularExpressions.RegexMatchTimeoutException">
+    /// A <c>pattern</c> in a meta-schema took longer than the limit of one pattern match on a value in a schema. Evaluate throws the
+    /// same exception for that schema. No list is returned then.
+    /// </exception>
+    public IReadOnlyList<InvalidSchema> GetInvalidSchemas()
+    {
+        (Uri RetrievalUri, JsonElement Schema)[] addedDocuments;
+        lock (stateLock)
+        {
+            addedDocuments = [.. schemaDocuments];
+        }
+
+        // Each search has a registry and a loader of its own, so nothing this validator keeps is made or changed.
+        SchemaRegistry registry;
+        try
+        {
+            registry = SchemaRegistry.Build(addedDocuments, options.DefaultDialect, options.SchemaRuleBypassOptions);
+        }
+        catch (InvalidSchemaException exception)
+        {
+            // Two schemas claim the same URI. Evaluate throws this for every URI.
+            return [new InvalidSchema(exception)];
+        }
+
+        List<InvalidSchemaException> exceptions;
+        try
+        {
+            exceptions = InvalidSchemaSearch.Find(registry, options.AssertFormat, options.SchemaRuleBypassOptions);
+        }
+        catch (SharedMetaSchemaChangeException)
+        {
+            // As in Load: a reached reference names a value inside a built-in meta-schema that is not at a schema location. The documents
+            // were indexed once without a fault, so this build throws no InvalidSchemaException.
+            registry = SchemaRegistry.BuildWithOwnMetaSchemas(addedDocuments, options.DefaultDialect, options.SchemaRuleBypassOptions);
+            exceptions = InvalidSchemaSearch.Find(registry, options.AssertFormat, options.SchemaRuleBypassOptions);
+        }
+
+        return exceptions
+            .DistinctBy(exception => (exception.RetrievalUri.AbsoluteUri, exception.Message))
+            .OrderBy(exception => exception.RetrievalUri.AbsoluteUri, StringComparer.Ordinal)
+            .ThenBy(exception => exception.Message, StringComparer.Ordinal)
+            .Select(exception => new InvalidSchema(exception))
+            .ToArray();
+    }
+
+    /// <summary>
     /// Evaluates an instance against a schema and gives Basic output, without collecting annotations. It does not throw because
     /// an instance is not valid. The two schema exceptions do not depend on the instance, except a loop of references found
     /// during evaluation.
@@ -239,6 +330,273 @@ public sealed class Validator
         }
 
         return EvaluateChecked(schemaUri, instance, outputFormat);
+    }
+
+    /// <summary>
+    /// Evaluates an instance given as JSON text against a schema. It gives exactly the result, and throws for the schemas exactly
+    /// the exceptions, that <see cref="Evaluate(Uri, JsonElement)"/> gives and throws for the same JSON.
+    /// <para>
+    /// The text is strict JSON, with no comments and no trailing commas. It has no limit on depth of its own, so an instance
+    /// nested deeper than the 64 levels <see cref="JsonDocument"/> reads by default is accepted. Text that starts with a byte
+    /// order mark, U+FEFF, is not JSON.
+    /// </para>
+    /// <para>
+    /// A call whose arguments fail their checks, or whose text is not JSON, loads no schema and does not count as the first call
+    /// to Evaluate, so schemas can still be added after it.
+    /// </para>
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceText">The instance as JSON text. Any JSON value.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceText"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative, or <paramref name="instanceText"/> has half of a surrogate pair, which has no UTF-8 form.</exception>
+    /// <exception cref="JsonException"><paramref name="instanceText"/> is not JSON.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, string instanceText)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceText, nameof(instanceText));
+        using JsonDocument document = JsonDocument.Parse(instanceText, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat: null);
+    }
+
+    /// <summary>
+    /// Evaluates an instance given as JSON text against a schema and gives the output in <paramref name="outputFormat"/>. It gives
+    /// exactly the result, and throws for the schemas exactly the exceptions, that
+    /// <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/> gives and throws for the same JSON. The rules for the text, and for
+    /// which call counts as the first call to Evaluate, are those of <see cref="Evaluate(Uri, string)"/>.
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceText">The instance as JSON text. Any JSON value.</param>
+    /// <param name="outputFormat">The output format. It must be a member of <see cref="OutputFormat"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceText"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative, or <paramref name="instanceText"/> has half of a surrogate pair, which has no UTF-8 form.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outputFormat"/> is not a member of <see cref="OutputFormat"/>.</exception>
+    /// <exception cref="JsonException"><paramref name="instanceText"/> is not JSON.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    /// <exception cref="InvalidOperationException">An annotation is too large, as for <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/>.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, string instanceText, OutputFormat outputFormat)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceText, nameof(instanceText));
+        CheckOutputFormat(outputFormat);
+        using JsonDocument document = JsonDocument.Parse(instanceText, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat);
+    }
+
+    /// <summary>
+    /// Evaluates an instance given as JSON in UTF-8 bytes against a schema. It gives exactly the result, and throws for the schemas
+    /// exactly the exceptions, that <see cref="Evaluate(Uri, JsonElement)"/> gives and throws for the same JSON.
+    /// <para>
+    /// The bytes are strict JSON, with no comments and no trailing commas. There is no limit on depth, as for
+    /// <see cref="Evaluate(Uri, string)"/>. Bytes that start with a UTF-8 byte order mark are not JSON. The stream forms skip one.
+    /// The bytes are read in place, so they must not change while the call runs. The result does not depend on them after it.
+    /// </para>
+    /// <para>
+    /// A call whose arguments fail their checks, or whose bytes are not JSON, loads no schema and does not count as the first call
+    /// to Evaluate, so schemas can still be added after it.
+    /// </para>
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The instance as JSON in UTF-8. Any JSON value.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="JsonException"><paramref name="instanceUtf8"/> is not JSON, or is empty.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, ReadOnlyMemory<byte> instanceUtf8)
+    {
+        CheckSchemaUri(schemaUri);
+        using JsonDocument document = JsonDocument.Parse(instanceUtf8, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat: null);
+    }
+
+    /// <summary>
+    /// Evaluates an instance given as JSON in UTF-8 bytes against a schema and gives the output in <paramref name="outputFormat"/>.
+    /// It gives exactly the result, and throws for the schemas exactly the exceptions, that
+    /// <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/> gives and throws for the same JSON. The rules for the bytes, and for
+    /// which call counts as the first call to Evaluate, are those of <see cref="Evaluate(Uri, ReadOnlyMemory{byte})"/>.
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The instance as JSON in UTF-8. Any JSON value.</param>
+    /// <param name="outputFormat">The output format. It must be a member of <see cref="OutputFormat"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outputFormat"/> is not a member of <see cref="OutputFormat"/>.</exception>
+    /// <exception cref="JsonException"><paramref name="instanceUtf8"/> is not JSON, or is empty.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    /// <exception cref="InvalidOperationException">An annotation is too large, as for <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/>.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, ReadOnlyMemory<byte> instanceUtf8, OutputFormat outputFormat)
+    {
+        CheckSchemaUri(schemaUri);
+        CheckOutputFormat(outputFormat);
+        using JsonDocument document = JsonDocument.Parse(instanceUtf8, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat);
+    }
+
+    /// <summary>
+    /// Evaluates an instance read as JSON in UTF-8 from a stream against a schema. It gives exactly the result, and throws for the
+    /// schemas exactly the exceptions, that <see cref="Evaluate(Uri, JsonElement)"/> gives and throws for the same JSON.
+    /// <para>
+    /// It reads the stream from its current position to its end, does not seek, and leaves the stream open. The whole instance is
+    /// in memory before it is evaluated. The stream holds one JSON value, as strict JSON, with no comments and no trailing commas.
+    /// There is no limit on depth, as for <see cref="Evaluate(Uri, string)"/>. A UTF-8 byte order mark where the reading starts is
+    /// skipped.
+    /// </para>
+    /// <para>
+    /// A call whose arguments fail their checks, whose stream cannot be read, or whose stream does not hold JSON, loads no schema
+    /// and does not count as the first call to Evaluate, so schemas can still be added after it. An exception the stream throws
+    /// comes out unchanged.
+    /// </para>
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The stream to read the instance from, as JSON in UTF-8. Any JSON value.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceUtf8"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="JsonException">What the stream holds is not JSON, or it holds nothing.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, Stream instanceUtf8)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceUtf8, nameof(instanceUtf8));
+        using JsonDocument document = JsonDocument.Parse(instanceUtf8, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat: null);
+    }
+
+    /// <summary>
+    /// Evaluates an instance read as JSON in UTF-8 from a stream against a schema and gives the output in
+    /// <paramref name="outputFormat"/>. It gives exactly the result, and throws for the schemas exactly the exceptions, that
+    /// <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/> gives and throws for the same JSON. The rules for the stream, and for
+    /// which call counts as the first call to Evaluate, are those of <see cref="Evaluate(Uri, Stream)"/>.
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The stream to read the instance from, as JSON in UTF-8. Any JSON value.</param>
+    /// <param name="outputFormat">The output format. It must be a member of <see cref="OutputFormat"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceUtf8"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outputFormat"/> is not a member of <see cref="OutputFormat"/>.</exception>
+    /// <exception cref="JsonException">What the stream holds is not JSON, or it holds nothing.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    /// <exception cref="InvalidOperationException">An annotation is too large, as for <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/>.</exception>
+    // A call that gives default or new() as the instance chooses the JsonElement form. Without the lower priority of this form it
+    // would be ambiguous and would not compile.
+    [System.Runtime.CompilerServices.OverloadResolutionPriority(-1)]
+    public EvaluationResult Evaluate(Uri schemaUri, Stream instanceUtf8, OutputFormat outputFormat)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceUtf8, nameof(instanceUtf8));
+        CheckOutputFormat(outputFormat);
+        using JsonDocument document = JsonDocument.Parse(instanceUtf8, SchemaTextOptions);
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat);
+    }
+
+    /// <summary>
+    /// Evaluates an instance read as JSON in UTF-8 from a stream against a schema, and does not block a thread while it reads. The
+    /// result, the exceptions for the schemas and the rules for the stream are those of <see cref="Evaluate(Uri, Stream)"/>.
+    /// <para>
+    /// The cancellation token is for the reading only. The evaluation starts when the stream has been read to its end, runs
+    /// without a pause on the thread that ends the reading, and cannot be cancelled. The call counts as the first call to Evaluate
+    /// from the moment the evaluation starts, so a call that is cancelled does not count.
+    /// </para>
+    /// <para>
+    /// The exceptions for <paramref name="schemaUri"/> and <paramref name="instanceUtf8"/> are thrown by the call itself. Every
+    /// other exception comes from the task.
+    /// </para>
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The stream to read the instance from, as JSON in UTF-8. Any JSON value.</param>
+    /// <param name="cancellationToken">Cancels the reading of the stream. It does not cancel the evaluation.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceUtf8"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="OperationCanceledException">The reading was cancelled.</exception>
+    /// <exception cref="JsonException">What the stream holds is not JSON, or it holds nothing.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    public Task<EvaluationResult> EvaluateAsync(Uri schemaUri, Stream instanceUtf8, CancellationToken cancellationToken = default)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceUtf8, nameof(instanceUtf8));
+        return ReadAndEvaluateAsync(schemaUri, instanceUtf8, outputFormat: null, cancellationToken);
+    }
+
+    /// <summary>
+    /// Evaluates an instance read as JSON in UTF-8 from a stream against a schema, gives the output in
+    /// <paramref name="outputFormat"/>, and does not block a thread while it reads. The result, the exceptions for the schemas and
+    /// the rules for the stream are those of <see cref="Evaluate(Uri, Stream, OutputFormat)"/>. The rules for the cancellation token
+    /// are those of <see cref="EvaluateAsync(Uri, Stream, CancellationToken)"/>: it cancels the reading, and the evaluation cannot be
+    /// cancelled.
+    /// <para>
+    /// The exceptions for <paramref name="schemaUri"/>, <paramref name="instanceUtf8"/> and <paramref name="outputFormat"/> are
+    /// thrown by the call itself. Every other exception comes from the task.
+    /// </para>
+    /// </summary>
+    /// <param name="schemaUri">The absolute URI of the schema to evaluate against.</param>
+    /// <param name="instanceUtf8">The stream to read the instance from, as JSON in UTF-8. Any JSON value.</param>
+    /// <param name="outputFormat">The output format. It must be a member of <see cref="OutputFormat"/>.</param>
+    /// <param name="cancellationToken">Cancels the reading of the stream. It does not cancel the evaluation.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="schemaUri"/> or <paramref name="instanceUtf8"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="schemaUri"/> is relative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="outputFormat"/> is not a member of <see cref="OutputFormat"/>.</exception>
+    /// <exception cref="OperationCanceledException">The reading was cancelled.</exception>
+    /// <exception cref="JsonException">What the stream holds is not JSON, or it holds nothing.</exception>
+    /// <exception cref="UnresolvableReferenceException">A URI names a schema that was not added.</exception>
+    /// <exception cref="InvalidSchemaException">A schema that was added is itself broken.</exception>
+    /// <exception cref="InvalidOperationException">An annotation is too large, as for <see cref="Evaluate(Uri, JsonElement, OutputFormat)"/>.</exception>
+    public Task<EvaluationResult> EvaluateAsync(Uri schemaUri, Stream instanceUtf8, OutputFormat outputFormat, CancellationToken cancellationToken = default)
+    {
+        CheckInstanceSourceArguments(schemaUri, instanceUtf8, nameof(instanceUtf8));
+        CheckOutputFormat(outputFormat);
+        return ReadAndEvaluateAsync(schemaUri, instanceUtf8, outputFormat, cancellationToken);
+    }
+
+    /// <summary>Reads the stream to its end and then evaluates, after the arguments passed their checks.</summary>
+    private async Task<EvaluationResult> ReadAndEvaluateAsync(Uri schemaUri, Stream instanceUtf8, OutputFormat? outputFormat, CancellationToken cancellationToken)
+    {
+        // A stream may ignore the token, so a token that is already cancelled is looked at here.
+        cancellationToken.ThrowIfCancellationRequested();
+        using JsonDocument document = await JsonDocument.ParseAsync(instanceUtf8, SchemaTextOptions, cancellationToken).ConfigureAwait(false);
+
+        // The same for a token that was cancelled while such a stream was read.
+        cancellationToken.ThrowIfCancellationRequested();
+        return EvaluateChecked(schemaUri, document.RootElement, outputFormat);
+    }
+
+    /// <summary>Checks the schema URI and then that the text or the stream is there.</summary>
+    private static void CheckInstanceSourceArguments(Uri schemaUri, object? instanceSource, string parameterName)
+    {
+        CheckSchemaUri(schemaUri);
+        ArgumentNullException.ThrowIfNull(instanceSource, parameterName);
+    }
+
+    private static void CheckSchemaUri(Uri schemaUri)
+    {
+        ArgumentNullException.ThrowIfNull(schemaUri);
+        if (!schemaUri.IsAbsoluteUri)
+        {
+            throw new ArgumentException($"The schema URI '{schemaUri.OriginalString}' is relative. It must be absolute.", nameof(schemaUri));
+        }
+    }
+
+    private static void CheckOutputFormat(OutputFormat outputFormat)
+    {
+        if (outputFormat is < OutputFormat.Flag or > OutputFormat.Verbose)
+        {
+            throw new ArgumentOutOfRangeException(nameof(outputFormat), outputFormat, "The output format is not a member of OutputFormat.");
+        }
     }
 
     private static void CheckEvaluateArguments(Uri schemaUri, JsonElement instance)

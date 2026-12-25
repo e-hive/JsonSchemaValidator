@@ -265,8 +265,8 @@ internal sealed class SharedMetaSchemaChangeException : Exception;
 /// and every registry reads that one index, unless its validator needs its own (<see cref="BuildWithOwnMetaSchemas"/>).
 /// It is built once, at the first call to <see cref="Validator.Evaluate(Uri, System.Text.Json.JsonElement)"/> or <see cref="Validator.Evaluate(Uri, System.Text.Json.JsonElement, OutputFormat)"/> that passes its argument checks. After that only the loader changes it, under its lock,
 /// when a reached JSON Pointer names a value that is not at a schema location.
-/// Each call to <see cref="Validator.GetUnresolvableReferences"/> builds a registry of its own, which it does not keep. That one reads the
-/// shared index too, and has its own index of the built-in meta-schemas only when it has to add a schema to one.
+/// Each call to <see cref="Validator.GetUnresolvableReferences"/> or <see cref="Validator.GetInvalidSchemas"/> builds a registry of its
+/// own, which it does not keep. That one reads the shared index too, and has its own index of the built-in meta-schemas only when it has to add a schema to one.
 /// </summary>
 internal sealed class SchemaRegistry
 {

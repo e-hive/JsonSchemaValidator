@@ -79,15 +79,16 @@ public sealed class EvaluationResult
     public IReadOnlyList<OutputUnit> Annotations { get; }
 
     /// <summary>
-    /// The format of this result. <see cref="OutputFormat.Basic"/> from the two-argument
-    /// <see cref="Validator.Evaluate(Uri, JsonElement)"/>.
+    /// The format of this result. <see cref="OutputFormat.Basic"/> from a form of <c>Evaluate</c> or <c>EvaluateAsync</c> that
+    /// takes no format, such as <see cref="Validator.Evaluate(Uri, JsonElement)"/>.
     /// </summary>
     public OutputFormat OutputFormat { get; }
 
     /// <summary>
-    /// <see langword="true"/> when the result came from <see cref="Validator.Evaluate(Uri, JsonElement, OutputFormat)"/> with
+    /// <see langword="true"/> when the result came from a form of <c>Evaluate</c> or <c>EvaluateAsync</c> that takes an
+    /// <see cref="JsonSchemaValidator.OutputFormat"/>, such as <see cref="Validator.Evaluate(Uri, JsonElement, OutputFormat)"/>, with
     /// <see cref="OutputFormat.Basic"/>, <see cref="OutputFormat.Detailed"/> or <see cref="OutputFormat.Verbose"/>.
-    /// <see langword="false"/> from the two-argument <see cref="Validator.Evaluate(Uri, JsonElement)"/> and with
+    /// <see langword="false"/> from a form that takes none, such as <see cref="Validator.Evaluate(Uri, JsonElement)"/>, and with
     /// <see cref="OutputFormat.Flag"/>. It tells "no annotation was retained" apart from "annotations were not collected".
     /// </summary>
     public bool AnnotationsCollected { get; }
